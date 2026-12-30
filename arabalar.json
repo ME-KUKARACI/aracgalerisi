@@ -9,30 +9,12 @@
         "uye_id": null
     },
     {
-        "id": 2,
-        "marka": "Renault",
-        "model": "Clio",
-        "plaka": "16ABC101",
-        "km": 45000,
-        "fiyat": 750000,
-        "uye_id": null
-    },
-    {
         "id": 3,
         "marka": "Fiat",
         "model": "Egea",
         "plaka": "16ABC102",
         "km": 22000,
         "fiyat": 890000,
-        "uye_id": null
-    },
-    {
-        "id": 4,
-        "marka": "Toyota",
-        "model": "Corolla",
-        "plaka": "16ABC103",
-        "km": 60000,
-        "fiyat": 1250000,
         "uye_id": null
     },
     {
@@ -43,5 +25,23 @@
         "km": 135000,
         "fiyat": 720000,
         "uye_id": null
+    },
+    {
+        "id": 6,
+        "marka": "a",
+        "model": "a",
+        "plaka": "a",
+        "km": 1,
+        "fiyat": 1,
+        "uye_id": 1
+    },
+    {
+        "id": 7,
+        "marka": "b",
+        "model": "b",
+        "plaka": "b",
+        "km": 2,
+        "fiyat": 2,
+        "uye_id": 1
     }
 ]
