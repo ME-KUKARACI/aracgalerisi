@@ -44,13 +44,13 @@ $formu_goster = !$hasar_var || $duzenle;
 </head>
 
 <body>
+<?php include "menu.php"; ?>
 <div class="container">
     <div class="row">
         <div class="col">
             <h4 class="mt-5">
                 Hasar Kaydı - <?php echo htmlspecialchars($arac->arac_adi); ?>
                 (<?php echo htmlspecialchars($arac->arac_plaka); ?>)
-                - <a href="index.php?sayfa=cikis-yap"><b>ÇIKIŞ YAP</b></a>
             </h4>
 
             <?php if ($formu_goster) { ?>
