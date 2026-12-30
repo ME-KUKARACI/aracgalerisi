@@ -1,125 +1,69 @@
 <?php
-// UYE GIRISI YAPILMAMISSA GIRIS SAYFASINA YONLENDIR
+require_once "koruma.php";
 
-session_start();
-include "baglanti.php";
-require_once "fonksiyonlar.php";
-
-if (!isset($_SESSION["uye_id"])) {
-    header("Location: giris.php");
-    exit();
-}
-
-$uyeSorgu = $db->prepare("SELECT uye_adi FROM uyeler WHERE uye_id = ?");
-$uyeSorgu->execute(array($_SESSION["uye_id"]));
-$adi = $uyeSorgu->fetch(PDO::FETCH_OBJ);
-
-// ARAMA
 $q = trim($_GET["q"] ?? "");
 $sirala = $_GET["sirala"] ?? "";
-$aranan = "%" . $q . "%";
 
-if ($_SESSION["uye_rol"] == "yonetici") {
-    $sorgu = $db->prepare("SELECT * FROM araclar WHERE (arac_adi LIKE ? OR arac_plaka LIKE ?) ORDER BY arac_no ASC");
-    $sorgu->execute(array($aranan, $aranan));
-} else {
-    $sorgu = $db->prepare("SELECT * FROM araclar WHERE (arac_adi LIKE ? OR arac_plaka LIKE ?) AND uye_id = ? ORDER BY arac_no ASC");
-    $sorgu->execute(array($aranan, $aranan, $_SESSION["uye_id"]));
-}
-$araclar = $sorgu->fetchAll(PDO::FETCH_ASSOC);
+// Yönetici tüm araçları, personel kendi araçlarını ve örnek araçları görür
+$araclar = array_filter(json_oku(ARABALAR), function ($a) use ($q) {
+    $benim = $_SESSION["uye_rol"] === "yonetici" || $a["uye_id"] === null || $a["uye_id"] === $_SESSION["uye_id"];
+    $metin = $a["marka"] . " " . $a["model"] . " " . $a["plaka"];
+    return $benim && ($q === "" || mb_stripos($metin, $q) !== false);
+});
+$araclar = array_values($araclar);
 
-// KABARCIK SIRALAMASI ILE USORT KARSILASTIRMASI (adres sonuna ?test=1 ekle)
-$testSonucu = "";
-if (isset($_GET["test"])) {
-    $a = kabarcik_sirala($araclar);
-    $b = $araclar;
-    usort($b, fn($x, $y) => $x["arac_fiyat"] <=> $y["arac_fiyat"]);
-    $testSonucu = array_column($a, "arac_fiyat") == array_column($b, "arac_fiyat")
-        ? "kabarcik_sirala ve usort sonuçları aynı"
-        : "Sonuçlar farklı";
-}
-
-// SIRALAMA
 if ($sirala === "ucuz") {
     $araclar = kabarcik_sirala($araclar);
 } elseif ($sirala === "pahali") {
     $araclar = array_reverse(kabarcik_sirala($araclar));
 } elseif ($sirala === "km") {
-    usort($araclar, fn($x, $y) => (int) str_replace(".", "", $x["arac_km"]) <=> (int) str_replace(".", "", $y["arac_km"]));
+    usort($araclar, fn($x, $y) => $x["km"] <=> $y["km"]);
 }
+
+$satirlar = is_file(SATISLAR) ? file(SATISLAR, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : array();
+
+$baslik = "Araç Vitrini";
+include "ust.php";
 ?>
+<form method="get" class="form-inline mb-3">
+    <input type="text" name="q" class="form-control mr-2" placeholder="Marka, model veya plaka" value="<?= e($q) ?>">
+    <select name="sirala" class="form-control mr-2">
+        <option value="">Sıralama seç</option>
+        <?php foreach (array("ucuz" => "Fiyat: artan", "pahali" => "Fiyat: azalan", "km" => "En az km") as $deger => $ad): ?>
+            <option value="<?= $deger ?>" <?= $sirala === $deger ? "selected" : "" ?>><?= $ad ?></option>
+        <?php endforeach; ?>
+    </select>
+    <button class="btn btn-primary mr-2">Ara</button>
+    <a href="araba_listesi.php" class="btn btn-secondary">Temizle</a>
+</form>
 
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>Araç Listesi</title>
-    <!-- BOOTSTRAP 4.3.1 FRAMEWORK PROJEMİZE DAHİL EDİYORUZ -->
-    <link rel="stylesheet" type="text/css" href="bootstrap/css/bootstrap.min.css">
-    <script src="bootstrap/js/bootstrap.min.js"></script>
-    <!-- BOOTSTRAP 4.3.1 FRAMEWORK PROJEMİZE DAHİL EDİYORUZ -->
-</head>
+<?php if (!$araclar): ?><div class="alert alert-warning">Araç bulunamadı.</div><?php endif; ?>
 
-<body>
-<?php include "menu.php"; ?>
-<div class="container">
-    <div class="row">
-        <div class="col">
-            <h4 class="mt-5">Araç Listesi</h4>
-            <h2>Hoşgeldiniz, <?php echo htmlspecialchars($adi->uye_adi); ?> [<?php echo htmlspecialchars($_SESSION["uye_rol"]); ?>]</h2>
-
-            <form method="get" class="form-inline mb-3">
-                <input type="text" name="q" class="form-control mr-2" placeholder="Araç adı veya plaka"
-                       value="<?php echo htmlspecialchars($q); ?>">
-                <select name="sirala" class="form-control mr-2">
-                    <option value="">Sıralama seç</option>
-                    <option value="ucuz" <?php echo $sirala === "ucuz" ? "selected" : ""; ?>>Fiyat: artan</option>
-                    <option value="pahali" <?php echo $sirala === "pahali" ? "selected" : ""; ?>>Fiyat: azalan</option>
-                    <option value="km" <?php echo $sirala === "km" ? "selected" : ""; ?>>En az km</option>
-                </select>
-                <button type="submit" class="btn btn-primary mr-2">Ara</button>
-                <a href="araba_listesi.php" class="btn btn-secondary">Temizle</a>
-            </form>
-
-            <?php if ($testSonucu) { ?>
-                <div class="alert alert-info"><?php echo $testSonucu; ?></div>
-            <?php } ?>
-
-            <?php if (empty($araclar)) { ?>
-                <div class="alert alert-warning">Araç bulunamadı.</div>
-            <?php } ?>
-
-            <table class="table">
-                <thead class="thead-light">
-                <tr>
-                    <th scope="col">ID</th>
-                    <th scope="col">Araç Adı</th>
-                    <th scope="col">Araç Plaka</th>
-                    <th scope="col">Kilometre</th>
-                    <th scope="col">Fiyat</th>
-                    <th scope="col">Araç Yönetimi</th>
-                </tr>
-                </thead>
-                <tbody>
-                <?php foreach ($araclar as $arac) { ?>
-                    <tr>
-                        <th scope="row"><?php echo $arac["arac_no"]; ?></th>
-                        <td><?php echo htmlspecialchars($arac["arac_adi"]); ?></td>
-                        <td><?php echo htmlspecialchars($arac["arac_plaka"]); ?></td>
-                        <td><?php echo htmlspecialchars($arac["arac_km"]); ?></td>
-                        <td><?php echo number_format($arac["arac_fiyat"], 0, ",", "."); ?> TL</td>
-                        <td>
-                            <a href="araba_hasar.php?id=<?php echo $arac["arac_no"]; ?>">[ Hasar Kaydı<?php echo !empty($arac["hasar_tarihi"]) ? " ✔" : ""; ?> ]</a>
-                            <a href="araba_duzenle.php?id=<?php echo $arac["arac_no"]; ?>">[ Düzenle ]</a>
-                            <a href="araba_sil.php?id=<?php echo $arac["arac_no"]; ?>">[ Sil ]</a>
-                        </td>
-                    </tr>
-                <?php } ?>
-                </tbody>
-            </table>
-            <a href="araba_ekle.php" class="btn btn-primary">Yeni Araç Ekle</a>
-        </div>
-    </div>
-</div>
-</body>
-</html>
+<table class="table">
+    <thead class="thead-light">
+        <tr><th>Marka</th><th>Model</th><th>Plaka</th><th>Km</th><th>Fiyat</th><th>İşlemler</th></tr>
+    </thead>
+    <tbody>
+    <?php foreach ($araclar as $a): ?>
+        <tr>
+            <td><?= e($a["marka"]) ?></td>
+            <td><?= e($a["model"]) ?></td>
+            <td><?= e($a["plaka"]) ?></td>
+            <td><?= number_format($a["km"], 0, ",", ".") ?></td>
+            <td><?= number_format($a["fiyat"], 0, ",", ".") ?> TL</td>
+            <td>
+                <a href="araba_hasar.php?id=<?= (int) $a["id"] ?>">Hasar<?= !empty($a["hasar_tarihi"]) ? " ✔" : "" ?></a> |
+                <a href="araba_duzenle.php?id=<?= (int) $a["id"] ?>">Düzenle</a>
+                <form method="post" action="araba_sil.php" class="d-inline">
+                    <input type="hidden" name="id" value="<?= (int) $a["id"] ?>">
+                    <button name="islem" value="sat" class="btn btn-sm btn-success">Satıldı</button>
+                    <button name="islem" value="sil" class="btn btn-sm btn-danger">Sil</button>
+                </form>
+            </td>
+        </tr>
+    <?php endforeach; ?>
+    </tbody>
+</table>
+<p class="h5">Toplam satış tutarı: <?= number_format(satis_toplami($satirlar), 0, ",", ".") ?> TL</p>
+<a href="araba_ekle.php" class="btn btn-primary">Yeni Araç Ekle</a>
+<?php include "alt.php"; ?>

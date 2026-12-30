@@ -1,89 +1,60 @@
 <?php
-// ARAÇ GIRISI YAPILMAMISSA GIRIS SAYFASINA YONLENDIR
+require_once "koruma.php";
 
-session_start();
-include "baglanti.php";
-if (!isset($_SESSION["uye_id"])) {
-    header("Location: giris.php");
-    exit();
-}
-?>
-
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>Yeni Araç Ekle</title>
-    <!-- BOOTSTRAP 4.3.1 FRAMEWORK PROJEMİZE DAHİL EDİYORUZ -->
-    <link rel="stylesheet" type="text/css" href="bootstrap/css/bootstrap.min.css">
-    <script src="bootstrap/js/bootstrap.min.js"></script>
-    <!-- BOOTSTRAP 4.3.1 FRAMEWORK PROJEMİZE DAHİL EDİYORUZ -->
-</head>
-
-<body>
-<?php include "menu.php"; ?>
-<div class="container">
-    <div class="row">
-        <div class="col">
-            <h4 class="mt-5">Yeni Araç Ekle</h4>
-            <p>Merhaba <?= htmlspecialchars($_SESSION["uye_adi"] ?? "") ?></p>
-            <?php
-if (isset($_POST["arac_adi"])) {
-
-    $arac_no    = trim($_POST["arac_no"]);
-    $arac_adi   = trim($_POST["arac_adi"]);
-    $arac_plaka = trim($_POST["arac_plaka"]);
-    $arac_km    = trim($_POST["arac_km"]);
-    $arac_fiyat = trim($_POST["arac_fiyat"]);
-
-    if ($arac_no === "" || $arac_adi === "" || $arac_plaka === "" || $arac_km === "" || $arac_fiyat === "") {
-        echo '<div class="alert alert-danger">Yıldızlı alanları lütfen boş bırakmayınız.</div>';
-    } else {
-        $ayni_arac_varmi = $db->prepare("SELECT * FROM araclar WHERE (arac_no = ? OR arac_plaka = ?) AND uye_id = ?");
-        $ayni_arac_varmi->execute(array($arac_no, $arac_plaka, $_SESSION["uye_id"]));
-
-        if ($ayni_arac_varmi->rowCount()) {
-            echo '<div class="alert alert-danger">Bu Araç ID veya plaka zaten kayıtlı.</div>';
-        } else {
-            $arac_ekle = $db->prepare("INSERT INTO araclar (arac_no, arac_adi, arac_plaka, arac_km, arac_fiyat, uye_id) VALUES (?,?,?,?,?,?)");
-            $sonuc = $arac_ekle->execute(array($arac_no, $arac_adi, $arac_plaka, $arac_km, $arac_fiyat, $_SESSION["uye_id"]));
-
-            if ($sonuc) {
-                echo '<div class="alert alert-success">Kayıt işlemi tamamlandı.</div>';
-            } else {
-                echo '<div class="alert alert-danger">Araç kaydı başarısız. Bir sorun oluştu.</div>';
-            }
-        }
+// araba_duzenle.php de bu formu kullanır
+$id = isset($duzenlenen_id) ? $duzenlenen_id : 0;
+$araclar = json_oku(ARABALAR);
+$sira = $id ? kayit_bul($araclar, "id", $id) : -1;
+if ($id) {
+    $sahip = $sira >= 0 ? $araclar[$sira]["uye_id"] : 0;
+    if ($sira < 0 || ($_SESSION["uye_rol"] !== "yonetici" && $sahip !== null && $sahip !== $_SESSION["uye_id"])) {
+        header("Location: araba_listesi.php");
+        exit();
     }
 }
-?>
-            <form method="post" action="">
-                <div class="form-group">
-                    <label>Araç ID: (*)</label>
-                    <input type="text" class="form-control" placeholder="Araç ID giriniz" name="arac_no">
-                </div>
-                <div class="form-group">
-                    <label>Araç Adı: (*)</label>
-                    <input type="text" class="form-control" placeholder="Araç adı giriniz" name="arac_adi">
-                </div>
-                <div class="form-group">
-                    <label>Araç Plaka: (*)</label>
-                    <input type="text" class="form-control" placeholder="Araç plaka giriniz" name="arac_plaka">
-                </div>
-                <div class="form-group">
-                    <label>Araç Km: (*)</label>
-                    <input type="number" class="form-control" placeholder="Araç km giriniz" name="arac_km" min="0">
-                </div>
-                <div class="form-group">
-                    <label>Araç Fiyatı (TL): (*)</label>
-                    <input type="number" class="form-control" placeholder="Fiyat giriniz" name="arac_fiyat" min="1">
-                </div>
 
-                <button type="submit" class="btn btn-primary">Yeni Araç Ekle</button>
-                <a href="araba_listesi.php" class="btn btn-primary">Araç Listesi</a>
-            </form>
+$arac = $id ? $araclar[$sira] : array("marka" => "", "model" => "", "plaka" => "", "km" => "", "fiyat" => "");
+$mesaj = "";
+$tamam = false;
+
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    foreach (array("marka", "model", "plaka", "km", "fiyat") as $alan) {
+        $arac[$alan] = trim($_POST[$alan] ?? "");
+    }
+    $ayni = kayit_bul($araclar, "plaka", $arac["plaka"]);
+
+    if ($arac["marka"] === "" || $arac["model"] === "" || $arac["plaka"] === ""
+        || !ctype_digit((string) $arac["km"]) || !ctype_digit((string) $arac["fiyat"])) {
+        $mesaj = "Tüm alanları doldurun; km ve fiyat rakam olmalı.";
+    } elseif ($ayni >= 0 && $ayni !== $sira) {
+        $mesaj = "Bu plaka zaten kayıtlı.";
+    } else {
+        $arac["km"] = (int) $arac["km"];
+        $arac["fiyat"] = (int) $arac["fiyat"];
+        if ($id) {
+            $araclar[$sira] = $arac;
+        } else {
+            $araclar[] = array("id" => yeni_id($araclar)) + $arac + array("uye_id" => $_SESSION["uye_id"]);
+        }
+        $tamam = json_yaz(ARABALAR, $araclar);
+        $mesaj = $tamam ? "Kayıt tamamlandı." : "Dosyaya yazılamadı.";
+    }
+}
+
+$baslik = $id ? "Araç Düzenle" : "Yeni Araç Ekle";
+include "ust.php";
+?>
+<p>Merhaba <?= e($_SESSION["uye_adi"]) ?></p>
+<?php if ($mesaj): ?><div class="alert alert-<?= $tamam ? "success" : "danger" ?>"><?= e($mesaj) ?></div><?php endif; ?>
+<form method="post">
+    <?php foreach (array("marka" => "Marka", "model" => "Model", "plaka" => "Plaka", "km" => "Kilometre", "fiyat" => "Fiyat (TL)") as $alan => $ad): ?>
+        <div class="form-group">
+            <label><?= $ad ?></label>
+            <input type="<?= $alan === "km" || $alan === "fiyat" ? "number" : "text" ?>" min="0" class="form-control"
+                   name="<?= $alan ?>" value="<?= e((string) $arac[$alan]) ?>" required>
         </div>
-    </div>
-</div>
-</body>
-</html>
+    <?php endforeach; ?>
+    <button class="btn btn-primary">Kaydet</button>
+    <a href="araba_listesi.php" class="btn btn-secondary">Vitrin</a>
+</form>
+<?php include "alt.php"; ?>

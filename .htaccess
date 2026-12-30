@@ -1,0 +1,3 @@
+<FilesMatch "^(uyeler\.json|satislar\.txt)$">
+    Require all denied
+</FilesMatch>

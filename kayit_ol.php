@@ -1,6 +1,5 @@
 <?php
-include "baglanti.php";
-require_once "fonksiyonlar.php";
+require_once "oturum.php";
 
 $ad = $soyad = $email = "";
 $hatalar = array();
@@ -32,26 +31,23 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
         if (!$hatalar) {
-        $adSorgu = $db->prepare("SELECT uye_id FROM uyeler WHERE uye_adi = ?");
-        $adSorgu->execute(array($ad));
-
-        $epostaSorgu = $db->prepare("SELECT uye_id FROM uyeler WHERE uye_email = ?");
-        $epostaSorgu->execute(array($email));
-
-        if ($adSorgu->fetch()) {
+        $uyeler = json_oku(UYELER);
+        if (kayit_bul($uyeler, "ad", $ad) >= 0) {
             $hatalar[] = "Bu kullanıcı adı alınmış.";
-        } elseif ($epostaSorgu->fetch()) {
+        } elseif (kayit_bul($uyeler, "email", $email) >= 0) {
             $hatalar[] = "Bu e-posta adresi daha önce alınmış.";
         } else {
-            $ekle = $db->prepare("INSERT INTO uyeler (uye_adi, uye_soyadi, uye_email, uye_sifre) VALUES (?,?,?,?)");
-            if ($ekle->execute(array($ad, $soyad, $email, password_hash($sifre, PASSWORD_DEFAULT)))) {
+            $uyeler[] = array(
+                "id" => yeni_id($uyeler), "ad" => $ad, "soyad" => $soyad, "email" => $email,
+                "sifre" => password_hash($sifre, PASSWORD_DEFAULT), "rol" => "personel"
+            );
+            if (json_yaz(UYELER, $uyeler)) {
                 $basarili = "Hoş geldin " . $ad . "! " . eposta_maskele($email) . " adresiyle kaydın tamamlandı.";
             } else {
                 $hatalar[] = "Üye kaydı başarısız.";
             }
         }
     }
-
 }
 ?>
 <!DOCTYPE html>

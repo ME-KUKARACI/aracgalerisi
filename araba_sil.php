@@ -1,63 +1,22 @@
 <?php
-// UYE GIRISI YAPILMAMISSA GIRIS SAYFASINA YONLENDIR
-session_start();
-include "baglanti.php";
-if (!isset($_SESSION["uye_id"])) {
-    header("Location: giris.php");
-    exit();
-}
-?>
+require_once "koruma.php";
 
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>Araç Sil</title>
-    <!-- BOOTSTRAP 4.3.1 FRAMEWORK PROJEMİZE DAHİL EDİYORUZ -->
-    <link rel="stylesheet" type="text/css" href="bootstrap/css/bootstrap.min.css">
-    <script src="bootstrap/js/bootstrap.min.js"></script>
-    <!-- BOOTSTRAP 4.3.1 FRAMEWORK PROJEMİZE DAHİL EDİYORUZ -->
-</head>
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $araclar = json_oku(ARABALAR);
+    $i = kayit_bul($araclar, "id", (int) ($_POST["id"] ?? 0));
 
-<body>
-<div class="container">
-    <div class="row">
-        <div class="col">
-            <h4 class="mt-5">Araç Silme</h4>
-            <?php
-            $id = $_GET["id"];
-            $arac_getir = $db->prepare("SELECT * FROM araclar WHERE arac_no = ?");
-            $arac_getir->execute(array($id));
-            if ($arac_getir->rowCount()) {
-                if ($_SESSION["uye_rol"] == "yonetici"){
-                    $arac_sil = $db->prepare("DELETE FROM araclar WHERE arac_no = ?");
-                    $arac_sil->execute(array($id));
-                }
-                else{
-                    $arac_sil = $db->prepare("DELETE FROM araclar WHERE arac_no = ? AND uye_id = ?");
-                    $arac_sil->execute(array($id, $_SESSION["uye_id"]));
-                }
-                
-                if ($arac_sil->rowCount()) {
-                    echo '
-                    <div class="alert alert-success" role="alert">
-                    Araç silindi.
-                    </div>';
-                    header("Location:araba_listesi.php");
-                } else {
-                    echo '    
-                    <div class="alert alert-danger" role="alert">
-                    Araç silme başarısız. Bir sorun oluştu.
-                    </div>';
-                }
-
-            } else {
-                header("Location:araba_listesi.php");
+    if ($i >= 0) {
+        $a = $araclar[$i];
+        $yetkili = $_SESSION["uye_rol"] === "yonetici" || $a["uye_id"] === null || $a["uye_id"] === $_SESSION["uye_id"];
+        if ($yetkili) {
+            if (($_POST["islem"] ?? "") === "sat") {
+                $satir = satis_satiri(date("Y-m-d"), $a["marka"], $a["model"], $a["fiyat"]);
+                file_put_contents(SATISLAR, $satir . "\n", FILE_APPEND | LOCK_EX);
             }
-
-            ?>
-        </div>
-    </div>
-</div>
-</body>
-</html>
+            unset($araclar[$i]);
+            json_yaz(ARABALAR, $araclar);
+        }
+    }
+}
+header("Location: araba_listesi.php");
+exit();
