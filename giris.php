@@ -20,6 +20,7 @@ if (isset($_SESSION["uye_id"])) {
     <link rel="stylesheet" href="bootstrap/css/bootstrap.min.css"/>
 </head>
 <body>
+<?php include "menu.php"; ?>
 
 <div class="container">
     <div class="col">
@@ -41,7 +42,9 @@ if (isset($_SESSION["uye_id"])) {
                 $uye = $uye_varmi->fetch(PDO::FETCH_OBJ);
                 if ($uye && password_verify($sifre, $uye->uye_sifre)) {
                     
+                    session_regenerate_id(true);
                     $_SESSION["login"] = true;
+                    $_SESSION["uye_adi"] = $uye->uye_adi;
                     $_SESSION["uye_id"] = $uye->uye_id;
                     $_SESSION["uye_rol"] = $uye->uye_rol;
                     header("Refresh: 1; url=araba_listesi.php");

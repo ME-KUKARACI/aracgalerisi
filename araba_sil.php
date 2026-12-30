@@ -23,7 +23,7 @@ if (!isset($_SESSION["uye_id"])) {
 <div class="container">
     <div class="row">
         <div class="col">
-            <h4 class="mt-5">AYNEN KANKA SİLDİN BAK</h4>
+            <h4 class="mt-5">Araç Silme</h4>
             <?php
             $id = $_GET["id"];
             $arac_getir = $db->prepare("SELECT * FROM araclar WHERE arac_no = ?");

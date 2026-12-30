@@ -37,10 +37,11 @@ else{
     <!-- BOOTSTRAP 4.3.1 FRAMEWORK PROJEMİZE DAHİL EDİYORUZ -->
 </head>
 <body>
+<?php include "menu.php"; ?>
 <div class="container">
     <div class="row">
         <div class="col">
-            <h4 class="mt-5">Araç Düzenle - <a href="index.php?sayfa=cikis-yap"><b>ÇIKIŞ YAP</b></a></h4>
+            <h4 class="mt-5">Araç Düzenle</h4>
             <?php
             if (isset($_POST["arac_adi"])) {
                 $arac_adi = trim($_POST["arac_adi"]);
@@ -53,12 +54,12 @@ else{
                        Yıldızlı alanlar boş bırakılamaz.
                       </div>';
                 } else {
-                    $ayni_arac_varmi = $db->prepare("SELECT * FROM araclar WHERE arac_adi = ? AND arac_no != ?");
-                    $ayni_arac_varmi->execute(array($arac_adi, $id));
+                    $ayni_arac_varmi = $db->prepare("SELECT * FROM araclar WHERE (arac_plaka = ? OR arac_no = ?) AND arac_no != ?");
+                    $ayni_arac_varmi->execute(array($arac_plaka, $arac_no, $id));
                     if ($ayni_arac_varmi->rowCount()) {
                         echo '
                            <div class="alert alert-danger" role="alert">
-                           Bu araç ID zaten kayıtlı. Farklı bir ID adı deneyin.
+                           Bu araç ID veya plaka zaten kayıtlı.
                           </div>';
                     } else {
                         if($_SESSION["uye_rol"] == "yonetici"){
@@ -90,22 +91,22 @@ else{
                 <div class="form-group">
                     <label>Araç ID: (*)</label>
                     <input type="text" class="form-control" placeholder="Araç ID giriniz" name="arac_no"
-                           value="<?php echo $arac->arac_no; ?>">
+                           value="<?php echo htmlspecialchars($arac->arac_no); ?>">
                 </div>
                 <div class="form-group">
                     <label>Araç Adı: (*)</label>
                     <input type="text" class="form-control" placeholder="Araç adı giriniz" name="arac_adi"
-                           value="<?php echo $arac->arac_adi; ?>">
+                           value="<?php echo htmlspecialchars($arac->arac_adi); ?>">
                 </div>
                 <div class="form-group">
                     <label>Araç Plaka: (*)</label>
                     <input type="text" class="form-control" placeholder="Araç plaka giriniz" name="arac_plaka"
-                           value="<?php echo $arac->arac_plaka; ?>">
+                           value="<?php echo htmlspecialchars($arac->arac_plaka); ?>">
                 </div>
                 <div class="form-group">
                     <label>Araç Km: (*)</label>
                     <input type="number" class="form-control" placeholder="Araç km giriniz" name="arac_km"
-                           value="<?php echo $arac->arac_km; ?>">
+                           value="<?php echo htmlspecialchars($arac->arac_km); ?>">
                 </div>
 
                 <button type="submit" class="btn btn-primary">Düzenlemeyi Kaydet</button>
