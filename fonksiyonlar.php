@@ -40,7 +40,7 @@ function kabarcik_sirala(array $arabalar): array {
     $n = count($arabalar);
     for ($i = 0; $i < $n - 1; $i++) {
         for ($j = 0; $j < $n - 1 - $i; $j++) {
-            if ($arabalar[$j]["arac_fiyat"] > $arabalar[$j + 1]["arac_fiyat"]) {
+            if ($arabalar[$j]["fiyat"] > $arabalar[$j + 1]["fiyat"]) {
                 $gecici = $arabalar[$j];
                 $arabalar[$j] = $arabalar[$j + 1];
                 $arabalar[$j + 1] = $gecici;
@@ -48,4 +48,45 @@ function kabarcik_sirala(array $arabalar): array {
         }
     }
     return $arabalar;
+}
+
+// JSON dosyasını dizi olarak okur; dosya yoksa boş dizi döner
+function json_oku($dosya) {
+    if (!is_file($dosya)) return array();
+    $veri = json_decode(file_get_contents($dosya), true);
+    // Bozuk dosyanın üzerine yazmamak için dur
+    if (!is_array($veri)) die("Dosya okunamadı: " . e(basename($dosya)));
+    return $veri;
+}
+
+function json_yaz($dosya, array $veri) {
+    $json = json_encode(array_values($veri), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+    return file_put_contents($dosya, $json . "\n", LOCK_EX) !== false;
+}
+
+function yeni_id(array $kayitlar) {
+    return $kayitlar ? max(array_column($kayitlar, "id")) + 1 : 1;
+}
+
+// Kaydın dizideki sırasını döner, yoksa -1
+function kayit_bul(array $kayitlar, $alan, $deger) {
+    foreach ($kayitlar as $i => $kayit) {
+        if (mb_strtolower((string) $kayit[$alan]) === mb_strtolower((string) $deger)) return $i;
+    }
+    return -1;
+}
+
+// tarih;marka;model;fiyat
+function satis_satiri($tarih, $marka, $model, $fiyat) {
+    $temiz = fn($s) => str_replace(array(";", "\r", "\n"), " ", $s);
+    return $tarih . ";" . $temiz($marka) . ";" . $temiz($model) . ";" . (int) $fiyat;
+}
+
+function satis_toplami(array $satirlar) {
+    $toplam = 0;
+    foreach ($satirlar as $satir) {
+        $parca = explode(";", trim($satir));
+        if (count($parca) === 4) $toplam += (int) $parca[3];
+    }
+    return $toplam;
 }
