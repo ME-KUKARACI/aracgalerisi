@@ -14,4 +14,6 @@ PHP ve MySQL ile araç yönetim uygulaması.
 
 ## Testler
 `http://localhost/aracgalerisi/testler.php`
-![Testler](image.png)
+![Testler](image1.png)
+## JSON 
+![JSON](image2.png)
