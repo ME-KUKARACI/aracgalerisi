@@ -18,4 +18,6 @@ PHP ile dosya tabanlı araç galerisi. MySQL sürümü `mysql-surumu` dalındad�
 
 ## Testler
 `http://localhost/aracgalerisi/testler.php`
-![Testler](image.png)
+![Testler](image1.png)
+## JSON 
+![JSON](image2.png)
